@@ -1,0 +1,9 @@
+{
+  "skill_id": "amzn1.ask.skill.00000000-0000-0000-0000-000000000000",
+  "ngrok_domain": "your-domain.ngrok-free.app",
+  "token": "YOUR_VOICEMONKEY_TOKEN",
+  "device": "your-voicemonkey-speaker-id",
+  "model": "haiku",
+  "effort": "low",
+  "port": 3000
+}
