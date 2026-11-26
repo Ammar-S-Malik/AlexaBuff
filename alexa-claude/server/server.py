@@ -2,7 +2,10 @@
 
 Alexa sends what you say to this server through an ngrok tunnel. The server passes it to
 Claude Code, which it keeps running between questions so answers skip startup time.
-Answers are spoken back and the conversation stays open for follow-ups.
+Alexa only waits about 8 seconds for a reply, so:
+  * quick answers are spoken right away and the conversation stays open;
+  * slower ones are delivered when you ask "what did you find", or announced on your
+    Echo through Voice Monkey if you've left the conversation.
 
 Run it with start.ps1, or directly:  python server.py
 Settings: ~/.alexa-claude/config.json
@@ -27,7 +30,7 @@ from ask_sdk_core.utils import get_slot_value, is_intent_name, is_request_type
 from ask_sdk_webservice_support.webservice_handler import WebserviceSkillHandler
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "announce"))
-import alexa_say  # noqa: E402  (text cleanup for speech)
+import alexa_say  # noqa: E402  (Voice Monkey announcements + text cleanup)
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
 log = logging.getLogger("alexa-claude")
@@ -36,6 +39,7 @@ CONFIG_DIR = Path.home() / ".alexa-claude"
 CONFIG_FILE = CONFIG_DIR / "config.json"     # skill ID, Voice Monkey token, etc. (private)
 LEGACY_CONFIG = Path.home() / ".alexa-claude.json"  # older location, still read if present
 WORKSPACE = CONFIG_DIR / "workspace"         # empty folder Claude runs in
+FAST_WAIT_S = 6.8          # Alexa allows ~8s; past this we answer via announcement
 CLAUDE_TIMEOUT_S = 300     # give up on a single question after 5 minutes
 CONVERSATION_IDLE_S = 30 * 60  # follow-ups within 30 min continue the same conversation
 
@@ -216,10 +220,76 @@ CONVO = Conversation()
 REPROMPT = '<break time="10s"/>I\'m still here. Ask me something, or say exit Claude.'
 EXIT_PHRASES = {"exit claude", "exit cloud", "exit clyde", "exit", "close claude", "goodbye claude",
                 "bye claude", "goodbye", "bye", "stop claude", "that's all", "i'm done", "we're done"}
+CHECK_IN_PHRASES = {"what did you find", "what was the answer", "is it ready", "are you done",
+                    "what's the answer", "and", "so", "well", "okay", "ok", "any luck"}
 
 
 def normalize(text):
     return " ".join(text.lower().replace("?", "").replace(".", "").replace("!", "").split())
+
+
+class Pending:
+    """An answer Claude is still working on after Alexa's ~7 second window has passed.
+
+    You stay in the chat and can ask "what did you find". If you leave the chat before it's
+    ready, the answer is announced on your Echo instead (Voice Monkey).
+    """
+
+    def __init__(self, question):
+        self.done = threading.Event()
+        self.answer = None
+        self.lock = threading.Lock()
+        self.delivered = False
+        self.session_ended = False
+        threading.Thread(target=self._run, args=(question,), daemon=True).start()
+
+    def _run(self, question):
+        self.answer = CONVO.ask(question)
+        self.done.set()
+        self._announce_if_abandoned()
+
+    def take(self, wait):
+        """The answer if it's ready within `wait` seconds, else None."""
+        if not self.done.wait(wait):
+            return None
+        with self.lock:
+            self.delivered = True
+        return self.answer
+
+    def end_session(self):
+        with self.lock:
+            self.session_ended = True
+        self._announce_if_abandoned()
+
+    def _announce_if_abandoned(self):
+        with self.lock:
+            if not (self.session_ended and self.done.is_set() and not self.delivered):
+                return
+            self.delivered = True
+        alexa_say.announce("Claude says: " + alexa_say.speakable(self.answer, 1200))
+
+
+PENDING = None  # the one answer still in progress, if any
+
+
+def ask_with_deadline(question, wait=FAST_WAIT_S):
+    """Claude's answer if it arrives within `wait` seconds; otherwise None (now PENDING)."""
+    global PENDING
+    p = Pending(question)
+    answer = p.take(wait)
+    if answer is None:
+        PENDING = p
+    return answer
+
+
+def abandon_pending():
+    """The chat is closing: announce any unfinished answer on the Echo when it's ready."""
+    global PENDING
+    if PENDING is not None:
+        PENDING.end_session()
+        PENDING = None
+        return True
+    return False
 
 
 def speech(text):
@@ -231,8 +301,26 @@ def reply(handler_input, text):
     return handler_input.response_builder.speak(speech(text)).ask(REPROMPT).response
 
 
+def still_working(handler_input, prefix=""):
+    return (handler_input.response_builder
+            .speak(prefix + "I'm still working on that. Ask me what did you find in a moment.")
+            .ask(REPROMPT).response)
+
+
 def goodbye(handler_input):
-    return handler_input.response_builder.speak("Talk soon.").set_should_end_session(True).response
+    later = abandon_pending()
+    text = "Talk soon." + (" I'll announce your answer when it's ready." if later else "")
+    return handler_input.response_builder.speak(text).set_should_end_session(True).response
+
+
+def deliver_pending(handler_input):
+    """The user checked in on an unfinished answer."""
+    global PENDING
+    answer = PENDING.take(FAST_WAIT_S)
+    if answer is None:
+        return still_working(handler_input)
+    PENDING = None
+    return reply(handler_input, answer)
 
 
 # ---------------------------------------------------------------- Alexa handlers
@@ -242,6 +330,7 @@ class Launch(AbstractRequestHandler):
         return is_request_type("LaunchRequest")(handler_input)
 
     def handle(self, handler_input):
+        abandon_pending()
         CONVO.reset()
         return handler_input.response_builder.speak("Hi, it's Claude. What's on your mind?").ask(REPROMPT).response
 
@@ -251,13 +340,32 @@ class Chat(AbstractRequestHandler):
         return is_intent_name("ChatIntent")(handler_input)
 
     def handle(self, handler_input):
+        global PENDING
         question = get_slot_value(handler_input, "query")
         if not question:
             return handler_input.response_builder.speak("Sorry, I didn't catch that.").ask(REPROMPT).response
         log.info("Q: %s", question)
-        if normalize(question) in EXIT_PHRASES:
+        said = normalize(question)
+        if said in EXIT_PHRASES:
             return goodbye(handler_input)
-        return reply(handler_input, CONVO.ask(question))
+
+        prefix = ""
+        if PENDING is not None:
+            if said in CHECK_IN_PHRASES:
+                return deliver_pending(handler_input)
+            # A new question while the last one is unfinished: finish that one first.
+            earlier = PENDING.take(FAST_WAIT_S)
+            if earlier is None:
+                return still_working(handler_input, "I'm still on your last question. ")
+            PENDING = None
+            log.info("A (earlier): %s", earlier)
+            prefix = "About your last question: " + earlier + " Now, "
+
+        # Answering the earlier question used up most of Alexa's window; give the new one less.
+        answer = ask_with_deadline(question, 2.0 if prefix else FAST_WAIT_S)
+        if answer is None:
+            return still_working(handler_input, speech(prefix) + " " if prefix else "")
+        return reply(handler_input, prefix + answer)
 
 
 class Repeat(AbstractRequestHandler):
@@ -265,6 +373,8 @@ class Repeat(AbstractRequestHandler):
         return is_intent_name("AMAZON.RepeatIntent")(handler_input)
 
     def handle(self, handler_input):
+        if PENDING is not None:
+            return deliver_pending(handler_input)
         return reply(handler_input, CONVO.last_answer or "I haven't answered anything yet.")
 
 
@@ -299,6 +409,7 @@ class SessionEnded(AbstractRequestHandler):
         return is_request_type("SessionEndedRequest")(handler_input)
 
     def handle(self, handler_input):
+        abandon_pending()  # chat timed out or was closed: announce any unfinished answer
         return handler_input.response_builder.response
 
 
