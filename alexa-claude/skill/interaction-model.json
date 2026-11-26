@@ -1,0 +1,47 @@
+{
+  "interactionModel": {
+    "languageModel": {
+      "invocationName": "my claude",
+      "intents": [
+        {
+          "name": "ChatIntent",
+          "slots": [{ "name": "query", "type": "CATCH_ALL" }],
+          "samples": ["{query}"]
+        },
+        { "name": "AMAZON.RepeatIntent", "samples": ["what did you find", "what was the answer", "is it ready", "are you done"] },
+        { "name": "AMAZON.HelpIntent", "samples": [] },
+        { "name": "AMAZON.StopIntent", "samples": ["exit claude", "close claude", "goodbye claude", "i'm done", "we're done"] },
+        { "name": "AMAZON.CancelIntent", "samples": [] },
+        { "name": "AMAZON.NavigateHomeIntent", "samples": [] },
+        { "name": "AMAZON.FallbackIntent", "samples": [] }
+      ],
+      "types": [
+        {
+          "name": "CATCH_ALL",
+          "values": [
+            { "name": { "value": "hello" } },
+            { "name": { "value": "what time is it in tokyo" } },
+            { "name": { "value": "explain how black holes form" } },
+            { "name": { "value": "give me a quick recipe for dinner tonight with chicken and rice" } },
+            { "name": { "value": "what is the difference between a virus and bacteria" } },
+            { "name": { "value": "help me write a short birthday message for my mom" } },
+            { "name": { "value": "summarize the plot of a famous novel in two sentences" } },
+            { "name": { "value": "why" } },
+            { "name": { "value": "tell me more about that" } },
+            { "name": { "value": "can you explain that again but simpler" } },
+            { "name": { "value": "i am trying to decide whether to learn python or javascript first what do you think" } },
+            { "name": { "value": "how many ounces are in a cup" } },
+            { "name": { "value": "brainstorm five names for a coffee shop" } },
+            { "name": { "value": "what should i do this weekend" } },
+            { "name": { "value": "is it a good idea to water plants at night" } },
+            { "name": { "value": "translate good morning into spanish" } },
+            { "name": { "value": "quiz me on world capitals" } },
+            { "name": { "value": "what's a good way to fall asleep faster" } },
+            { "name": { "value": "okay" } },
+            { "name": { "value": "thanks that was helpful" } }
+          ]
+        }
+      ]
+    }
+  }
+}
