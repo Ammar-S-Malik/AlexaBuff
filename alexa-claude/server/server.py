@@ -11,6 +11,7 @@ Settings: ~/.alexa-claude/config.json
 import json
 import logging
 import atexit
+import os
 import queue
 import shutil
 import subprocess
@@ -99,7 +100,8 @@ class ClaudeProcess:
         self.stderr = open(WORKSPACE.parent / "claude-errors.log", "a", encoding="utf-8")
         self.proc = subprocess.Popen(
             cmd, cwd=WORKSPACE, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=self.stderr,
-            text=True, encoding="utf-8")
+            text=True, encoding="utf-8",
+            env=dict(os.environ, ALEXA_CLAUDE_CHILD="1"))  # keep our own hooks quiet
         self.lines = queue.Queue()
         threading.Thread(target=self._read, daemon=True).start()
 

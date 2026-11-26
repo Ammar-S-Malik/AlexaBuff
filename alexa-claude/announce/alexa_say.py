@@ -2,6 +2,7 @@
 
 Usage:
   python alexa_say.py "Your build finished."   # say anything
+  python alexa_say.py --hook                    # for Claude Code hooks (reads hook JSON on stdin)
 
 Settings (environment variables win over the file):
   VOICEMONKEY_TOKEN   your Voice Monkey API token
@@ -68,7 +69,56 @@ def announce(speech):
         return False
 
 
+def last_assistant_text(transcript_path):
+    """Pull the last assistant text out of a Claude Code transcript (JSONL)."""
+    try:
+        lines = Path(transcript_path).read_text(encoding="utf-8").splitlines()
+    except OSError:
+        return ""
+    for line in reversed(lines):
+        try:
+            entry = json.loads(line)
+        except ValueError:
+            continue
+        msg = entry.get("message") or {}
+        if entry.get("type") != "assistant" and msg.get("role") != "assistant":
+            continue
+        content = msg.get("content")
+        if isinstance(content, str) and content.strip():
+            return content
+        if isinstance(content, list):
+            text = " ".join(b.get("text", "") for b in content
+                            if isinstance(b, dict) and b.get("type") == "text").strip()
+            if text:
+                return text
+    return ""
+
+
+def from_hook(event):
+    """Build the sentence to speak for a Claude Code hook event."""
+    name = event.get("hook_event_name", "")
+    project = Path(event.get("cwd") or ".").name or "your project"
+    if name == "Notification":
+        return f"Claude needs you in {project}. " + speakable(event.get("message", ""), 200)
+    if name == "Stop":
+        text = event.get("last_assistant_message") or last_assistant_text(event.get("transcript_path", ""))
+        summary = speakable(text) if text else "it's ready for you."
+        return f"Update from Claude in {project}: {summary}"
+    return ""
+
+
 def main():
+    if len(sys.argv) > 1 and sys.argv[1] == "--hook":
+        if os.environ.get("ALEXA_CLAUDE_CHILD"):
+            return 0  # this Claude Code run was started by the Alexa server; it announces itself
+        try:
+            event = json.load(sys.stdin)
+        except ValueError:
+            return 0
+        speech = from_hook(event)
+        if speech:
+            announce(speech)
+        return 0  # never block Claude Code because a speaker was unreachable
     text = " ".join(sys.argv[1:]).strip() or sys.stdin.read().strip()
     if not text:
         print(__doc__)
