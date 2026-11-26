@@ -1,0 +1,20 @@
+{
+  "name": "",
+  "about_me": "",
+  "file_access": "none",
+  "folders": ["~"],
+  "blocked": [
+    "~/AppData/**",
+    "~/.ssh/**",
+    "~/.aws/**",
+    "~/.azure/**",
+    "~/.config/gh/**",
+    "~/.claude/**",
+    "~/.alexa-claude/**",
+    "~/.alexa-claude.json",
+    "~/.git-credentials",
+    "~/.gitconfig",
+    "~/NTUSER*"
+  ],
+  "github": ""
+}
