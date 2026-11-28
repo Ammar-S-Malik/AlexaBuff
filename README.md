@@ -1,4 +1,4 @@
-# Alexa-Claude
+# Alexa-Buff
 
 **Talk to Claude through your Amazon Echo, and let Claude talk back.**
 
