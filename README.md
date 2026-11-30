@@ -50,8 +50,8 @@ Allow about 20 minutes. The setup script installs and configures everything on y
 
 ### 3. Run setup
 ```powershell
-git clone https://github.com/<you>/alexa-claude.git
-cd alexa-claude
+git clone https://github.com/Ammar-S-Malik/AlexaBuff.git
+cd AlexaBuff/alexa-claude
 powershell -ExecutionPolicy Bypass -File setup.ps1
 ```
 Setup does the following:
@@ -64,7 +64,7 @@ Everything personal is saved in `%USERPROFILE%\.alexa-claude\`, never in this fo
 
 ### 4. Finish the skill
 Setup prints these steps at the end:
-1. **Build → Interaction Model → JSON Editor:** paste [`skill/interaction-model.json`](skill/interaction-model.json), set `"invocationName"` to the phrase you'll say, then click **Save** and **Build skill**.
+1. **Build → Interaction Model → JSON Editor:** paste [`skill/interaction-model.json`](alexa-claude/skill/interaction-model.json), set `"invocationName"` to the phrase you'll say, then click **Save** and **Build skill**.
 2. **Build → Endpoint → HTTPS:** enter `https://<your-ngrok-domain>/`, and choose the *wildcard certificate* SSL option.
 3. **Test tab:** set testing to **Development**.
 
@@ -87,7 +87,7 @@ The conversation stays open about 30 seconds after Claude's last reply. During t
 
 Two files in `%USERPROFILE%\.alexa-claude\`, both written by setup:
 
-**`config.json`** (private: it holds your Voice Monkey token). See [`config/config.example.json`](config/config.example.json).
+**`config.json`** (private: it holds your Voice Monkey token). See [`config/config.example.json`](alexa-claude/config/config.example.json).
 
 | Key | Default | |
 |---|---|---|
@@ -95,7 +95,7 @@ Two files in `%USERPROFILE%\.alexa-claude\`, both written by setup:
 | `effort` | `low` | `medium` or `high` makes Claude think longer |
 | `port` | `3000` | Local port for the server |
 
-**`access.json`** sets what the Echo's Claude knows and can touch. See [`config/access.example.json`](config/access.example.json). Changes apply the next time you open the skill.
+**`access.json`** sets what the Echo's Claude knows and can touch. See [`config/access.example.json`](alexa-claude/config/access.example.json). Changes apply the next time you open the skill.
 
 | Key | |
 |---|---|
@@ -115,7 +115,7 @@ Two files in `%USERPROFILE%\.alexa-claude\`, both written by setup:
 
 ## Claude Code announcements
 
-Setup can add a short instruction to your Claude Code settings so that any Claude Code chat can announce on your Echo, but **only when you ask** ("let me know when it's done", "call me back if something breaks"). See [`docs/claude-code-announcements.md`](docs/claude-code-announcements.md). You can also announce anything yourself:
+Setup can add a short instruction to your Claude Code settings so that any Claude Code chat can announce on your Echo, but **only when you ask** ("let me know when it's done", "call me back if something breaks"). See [`docs/claude-code-announcements.md`](alexa-claude/docs/claude-code-announcements.md). You can also announce anything yourself:
 
 ```powershell
 python announce/alexa_say.py "Dinner's ready"
@@ -123,7 +123,7 @@ python announce/alexa_say.py "Dinner's ready"
 
 ## Troubleshooting
 
-See [`docs/troubleshooting.md`](docs/troubleshooting.md). It covers Alexa+ mishearing skill names, the *"problem with the requested skill's response"* error, ngrok errors, and more.
+See [`docs/troubleshooting.md`](alexa-claude/docs/troubleshooting.md). It covers Alexa+ mishearing skill names, the *"problem with the requested skill's response"* error, ngrok errors, and more.
 
 ## Project layout
 
